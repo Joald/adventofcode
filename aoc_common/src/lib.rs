@@ -3,15 +3,14 @@ use itertools::Itertools;
 use serde_json::Value;
 use std::{collections::HashMap, marker::PhantomData, path::PathBuf};
 
-pub fn var_or(var: &str, or: &str) -> usize {
-    std::env::var(var)
-        .unwrap_or(or.to_string())
-        .parse::<usize>()
-        .unwrap()
+#[macro_export] macro_rules! var_or{
+    ($var:literal, $or:literal) => {
+        const_str::parse!(match option_env!($var) {Some(val) => val, None => $or}, usize)
+    }
 }
 
-pub fn is_example() -> bool {
-    std::env::var("EXAMPLE").is_ok_and(|val| val == "1")
+pub const fn is_example() -> bool {
+    var_or!("EXAMPLE", "0") > 0
 }
 
 pub trait InputParser {
@@ -184,8 +183,8 @@ pub fn combine_digits(it: impl Iterator<Item = char>) -> Option<i64> {
 }
 
 fn get_cache_file() -> Option<PathBuf> {
-    let part = var_or("PART", "2");
-    let task_num = var_or("TASK_NUM", "1");
+    let part = var_or!("PART", "2");
+    let task_num = var_or!("TASK_NUM", "1");
 
     let pwd = std::env::current_dir()
         .expect("current dir to be accessible")

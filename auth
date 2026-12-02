@@ -1,0 +1,13 @@
+#!/bin/bash
+# Save the adventofcode.com session cookie for input downloads.
+# Usage: auth <session-cookie>   (value only, not "session=...")
+# The cookie lands in .aoc-session (gitignored) next to this script.
+set -e
+cd "$(dirname "$0")"
+if [ $# -ne 1 ] || [ -z "$1" ]; then
+    echo "usage: auth <session-cookie>" >&2
+    exit 1
+fi
+printf '%s' "$1" > .aoc-session
+chmod 600 .aoc-session
+echo "saved session cookie to .aoc-session"

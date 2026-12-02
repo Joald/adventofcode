@@ -1,0 +1,34 @@
+#!/bin/bash
+# Download an adventofcode.com input: fetch <day> [year]  (year defaults to current)
+# Needs .aoc-session (see ./auth). Skips days already downloaded.
+set -e
+cd "$(dirname "$0")"
+day="${1#0}"
+year="${2:-$(date +%Y)}"
+case "$day" in ''|*[!0-9]*) echo "usage: fetch <day 1-25> [year]" >&2; exit 1;; esac
+case "$year" in ''|*[!0-9]*) echo "usage: fetch <day 1-25> [year]" >&2; exit 1;; esac
+if [ "$day" -lt 1 ] || [ "$day" -gt 25 ]; then
+    echo "usage: fetch <day 1-25> [year]" >&2
+    exit 1
+fi
+if [ ! -f .aoc-session ]; then
+    echo "no .aoc-session - run ./auth <session-cookie> first" >&2
+    exit 1
+fi
+nn=$(printf '%02d' "$day")
+dest="$year/tasks/$nn/input.txt"
+if [ -f "$dest" ]; then
+    echo "already have $dest"
+    exit 0
+fi
+mkdir -p "$year/tasks/$nn"
+tmp="$dest.tmp"
+if curl -sS --fail "https://adventofcode.com/$year/day/$day/input" --cookie "session=$(cat .aoc-session)" -o "$tmp"; then
+    mv "$tmp" "$dest"
+    echo "saved $dest ($(wc -l < "$dest") lines)"
+else
+    rc=$?
+    rm -f "$tmp"
+    echo "download failed (bad cookie? puzzle locked?)" >&2
+    exit $rc
+fi
