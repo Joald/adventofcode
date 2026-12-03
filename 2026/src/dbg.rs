@@ -1,9 +1,5 @@
 #[allow(unused)]
-pub const DEBUG: bool = match option_env!("DEBUG") {
-    Some(s) => s.len() == 1 && s.as_bytes()[0] == b'1',
-    None => false,
-};
-
+pub const DEBUG: bool = aoc_common::var_or!("DEBUG", "0") == 1;
 #[allow(unused)]
 macro_rules! dprintln {
     ($($arg:expr),+) => {

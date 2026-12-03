@@ -1,12 +1,21 @@
 use core::panic;
 use itertools::Itertools;
 use serde_json::Value;
-use std::{collections::HashMap, marker::PhantomData, path::PathBuf};
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::{marker::PhantomData, path::PathBuf};
 
-#[macro_export] macro_rules! var_or{
+#[macro_export]
+macro_rules! var_or {
     ($var:literal, $or:literal) => {
-        const_str::parse!(match option_env!($var) {Some(val) => val, None => $or}, usize)
-    }
+        const_str::parse!(
+            match option_env!($var) {
+                Some(val) => val,
+                None => $or,
+            },
+            usize
+        )
+    };
 }
 
 pub const fn is_example() -> bool {
@@ -26,8 +35,39 @@ impl InputParser for Lines {
     }
 }
 
-pub type CoordsResult = HashMap<i64, HashMap<i64, char>>;
+pub type CoordsResult = BTreeMap<i64, BTreeMap<i64, char>>;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Coord {
+    pub x: i64,
+    pub y: i64,
+}
+
+impl Coord {
+    pub fn as_pair(self) -> (i64, i64) {
+        (self.x, self.y)
+    }
+
+    pub fn from_pair(p: (i64, i64)) -> Self {
+        Coord { x: p.0, y: p.1 }
+    }
+}
+pub fn pt(x: i64, y: i64) -> Coord {
+    Coord { x, y }
+}
+
 pub struct Coords {}
+impl Coords {
+    /// (top left, bottom right)
+    pub fn bounds(coords: &CoordsResult) -> (Coord, Coord) {
+        let (min, minrow) = coords.first_key_value().unwrap();
+        let (max, maxrow) = coords.last_key_value().unwrap();
+        (
+            pt(*min, *minrow.first_key_value().unwrap().0),
+            pt(*max, *maxrow.last_key_value().unwrap().0),
+        )
+    }
+}
 impl InputParser for Coords {
     type Res = CoordsResult;
     fn parse(input: String) -> Self::Res {
@@ -39,6 +79,28 @@ impl InputParser for Coords {
                 (x as i64, row)
             })
             .collect()
+    }
+}
+
+pub struct BinaryCoords {}
+
+impl InputParser for BinaryCoords {
+    /// Sparse map + bounds, counting # as present and . as absent
+    type Res = (BTreeSet<(i64, i64)>, Coord, Coord);
+    fn parse(input: String) -> Self::Res {
+        let full = Coords::parse(input);
+        let (min, max) = Coords::bounds(&full);
+        (
+            full.into_iter()
+                .map(|(x, row)| {
+                    row.into_iter()
+                        .filter_map(move |(y, c)| if c == '#' { Some((x, y)) } else { None })
+                })
+                .flatten()
+                .collect(),
+            min,
+            max,
+        )
     }
 }
 

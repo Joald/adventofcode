@@ -26,3 +26,12 @@ pub fn ex_input_1() -> &'static str {
 pub fn ex_input_2() -> &'static str {
     "roygbvroygbvroygbv"
 }
+
+pub fn ex_input_3() -> &'static str {
+    "#...#
+.....
+.....
+.....
+#...#
+"
+}

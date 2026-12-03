@@ -3,6 +3,7 @@ use anyhow::Context;
 use crate::exs::*;
 use crate::t01::solve_01;
 use crate::t02::solve_02;
+use crate::t03::solve_03;
 
 pub fn read_input(task_num: usize) -> anyhow::Result<String> {
     let path = format!("tasks/{:0>2}/input.txt", task_num);
@@ -29,7 +30,7 @@ pub fn ex_input(task_num: usize, part: usize, example_num: usize) -> String {
         return input;
     }
 
-    let inps = [vec![ex_input_1()], vec![ex_input_2()]];
+    let inps = [vec![ex_input_1()], vec![ex_input_2()], vec![ex_input_3()]];
 
     let t = &inps[task_num - 1];
     let mut input = if t.len() > 1 { t[part - 1] } else { t[0] }.to_string();
@@ -40,6 +41,6 @@ pub fn ex_input(task_num: usize, part: usize, example_num: usize) -> String {
 }
 
 pub fn solve(task_num: usize, part: usize, input: String) -> i64 {
-    let tasks = [solve_01, solve_02];
+    let tasks = [solve_01, solve_02, solve_03];
     tasks[task_num - 1](part, input)
 }
