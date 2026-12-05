@@ -2,6 +2,7 @@
 name = "aoc26"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.100"
 
 [dependencies]
 aoc_common = { path = "../aoc_common" }
