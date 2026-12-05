@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 aoc_common = { path = "../aoc_common" }
 anyhow = "1.0.75"
+collection_literals = "1.0.3"
 colored = "2.0.4"
 const-str = "1.1.0"
 divisors = "0.2.1"
