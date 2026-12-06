@@ -50,3 +50,14 @@ pub fn ex_input_5() -> &'static str {
     "[9] [*9] [/2] [1->9] [oct] [bksp]
 "
 }
+
+pub fn ex_input_6() -> &'static str {
+    "7-8
+6-9,8
+1-4,6
+5-7,6,2
+9-2,4
+3-1
+8-3
+"
+}

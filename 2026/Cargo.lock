@@ -30,6 +30,7 @@ dependencies = [
  "indicatif",
  "itertools",
  "num 0.4.3",
+ "num-integer",
  "rayon",
  "regex",
 ]
