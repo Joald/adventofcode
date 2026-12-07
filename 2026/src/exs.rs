@@ -61,3 +61,27 @@ pub fn ex_input_6() -> &'static str {
 8-3
 "
 }
+
+pub fn ex_input_7() -> &'static str {
+    ""
+}
+
+pub fn ex_input_8() -> &'static str {
+    ""
+}
+
+pub fn ex_input_9() -> &'static str {
+    ""
+}
+
+pub fn ex_input_10() -> &'static str {
+    ""
+}
+
+pub fn ex_input_11() -> &'static str {
+    ""
+}
+
+pub fn ex_input_12() -> &'static str {
+    ""
+}

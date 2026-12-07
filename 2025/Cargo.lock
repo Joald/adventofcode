@@ -18,16 +18,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4c95c10ba0b00a02636238b814946408b1322d5ac4760326e6fb8ec956d85775"
 
 [[package]]
-name = "aoc25"
+name = "aoc"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "aoc_common",
+ "aoc_macros",
+ "collection_literals",
  "colored",
+ "const-str",
  "divisors",
  "indicatif",
  "itertools",
  "num 0.4.3",
+ "num-integer",
  "rayon",
  "regex",
 ]
@@ -36,9 +40,14 @@ dependencies = [
 name = "aoc_common"
 version = "0.1.0"
 dependencies = [
+ "const-str",
  "itertools",
  "serde_json",
 ]
+
+[[package]]
+name = "aoc_macros"
+version = "0.1.0"
 
 [[package]]
 name = "autocfg"
@@ -57,6 +66,12 @@ name = "cfg-if"
 version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801"
+
+[[package]]
+name = "collection_literals"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2550f75b8cfac212855f6b1885455df8eaee8fe8e246b647d69146142e016084"
 
 [[package]]
 name = "colored"
@@ -80,6 +95,12 @@ dependencies = [
  "unicode-width",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "const-str"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "18f12cc9948ed9604230cdddc7c86e270f9401ccbe3c2e98a4378c5e7632212f"
 
 [[package]]
 name = "crossbeam-deque"
@@ -253,9 +274,9 @@ dependencies = [
 
 [[package]]
 name = "num-integer"
-version = "0.1.46"
+version = "0.1.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7969661fd2958a5cb096e56c8e1ad0444ac2bbcd0061bd28660485a44879858f"
+checksum = "7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b"
 dependencies = [
  "num-traits",
 ]

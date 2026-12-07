@@ -1,0 +1,23 @@
+[package]
+name = "aoc"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+
+[dependencies]
+aoc_common = { path = "../aoc_common" }
+aoc_macros = { path = "../aoc_macros" }
+anyhow = "1.0.75"
+collection_literals = "1.0.3"
+colored = "2.0.4"
+const-str = "1.1.0"
+divisors = "0.2.1"
+indicatif = "0.18.3"
+itertools = "0.12.0"
+num = "0.4.1"
+rayon = "1.11.0"
+regex = "1.11.1"
+num-integer = "0.1.47"
+
+[lints.cargo]
+unused_dependencies = "allow"
