@@ -18,6 +18,14 @@ pub fn solve_07(part: usize, input: String) -> i64 {
                 _ => false,
             }
         }
+        fn subidents<'a>(&'a self) -> Vec<&'a str> {
+            match self {
+                From(_, x) => vec![x],
+                Between(x, y) => vec![x, y],
+                RBetween(x, y) => vec![x, y],
+                _ => vec![],
+            }
+        }
     }
     use Expr::*;
 
@@ -51,7 +59,13 @@ pub fn solve_07(part: usize, input: String) -> i64 {
             }
         };
     }
-    println!("{dict:?}");
+    let target = if part == 1 { "SHOVEL" } else { "X" }.to_owned();
+    macro_rules! solved {
+        ($target:expr) => {
+            matches!(dict[$target][..], [At(_)])
+        };
+    }
+
     fn eval(
         ident: String,
         dict: &mut HashMap<String, Vec<Expr>>,
@@ -61,6 +75,7 @@ pub fn solve_07(part: usize, input: String) -> i64 {
             panic!("key {ident} not found");
         }
         if let Some(result) = get_coord_from_cache(ident.clone()) {
+            dict.insert(ident, vec![At(result)]);
             return Some(result);
         }
         let exprs = dict[&ident]
@@ -113,12 +128,34 @@ pub fn solve_07(part: usize, input: String) -> i64 {
         }
         result
     }
-    panic!(
-        "{:?}",
-        if part == 1 {
-            eval("SHOVEL".to_owned(), &mut dict, &mut HashSet::new())
-        } else {
-            eval("SHOVEL".to_owned(), &mut dict, &mut HashSet::new())
-        },
-    );
+
+    let mut epoch = 0;
+    let mut changed = true;
+    while !solved!(&target) && changed {
+        epoch += 1;
+        println!("epoch {epoch}");
+        changed = false;
+        for ident in dict.keys().cloned().collect_vec() {
+            if solved!(&ident) {
+                continue;
+            }
+            if let Some(solvable_expr) = dict[&ident]
+                .iter()
+                .filter(|expr| expr.subidents().iter().all(|subident| solved!(*subident)))
+                .next()
+                .cloned()
+            {
+                dict.insert(ident.clone(), vec![solvable_expr]);
+                println!("changed {ident}");
+                eval(ident, &mut dict, &mut HashSet::new());
+                changed = true;
+            }
+        }
+    }
+
+    for ident in dict.keys() {
+        println!("{ident}: {:?}", dict[ident]);
+    }
+
+    panic!("{:?}", eval(target, &mut dict, &mut HashSet::new()));
 }

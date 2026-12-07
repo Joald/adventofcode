@@ -313,6 +313,18 @@ pub fn combine_digits(it: impl Iterator<Item = char>) -> Option<i64> {
     })
 }
 
+/// Caching
+
+const CACHE_LOGGING: bool = var_or!("CACHE_LOGGING", "1") == 1;
+
+macro_rules! cache_println {
+    ($($arg:expr),+) => {
+        if CACHE_LOGGING {
+            println!($($arg),*);
+        }
+    };
+}
+
 fn get_cache_file() -> Option<PathBuf> {
     let part = var_or!("PART", "2");
     let task_num = var_or!("TASK_NUM", "1");
@@ -347,7 +359,7 @@ fn get_cache_file() -> Option<PathBuf> {
 pub fn get_cached_line_result(line: usize) -> Option<i64> {
     match get_cached_val(line.to_string())? {
         Value::Number(val) => {
-            println!("Successfully found value {val} in cache");
+            cache_println!("Successfully found value {val} in cache");
             val.as_i64()
         }
         _ => None,
@@ -365,7 +377,7 @@ pub fn get_coord_from_cache(key: String) -> Option<Coord> {
             match (x, y) {
                 (Value::Number(x), Value::Number(y)) => {
                     let (x, y) = (x.as_i64()?, y.as_i64()?);
-                    println!("Successfully found value ({x}, {y}) in cache");
+                    cache_println!("Successfully found value ({x}, {y}) in cache");
                     Some(Coord { x, y })
                 }
                 _ => None,
@@ -377,7 +389,7 @@ pub fn get_coord_from_cache(key: String) -> Option<Coord> {
 
 pub fn get_cached_val(key: String) -> Option<Value> {
     let cache_file = get_cache_file()?;
-    println!("Looking up cache @ {}", cache_file.display());
+    cache_println!("Looking up cache @ {}", cache_file.display());
     if !cache_file.exists() {
         return None;
     }
@@ -398,7 +410,7 @@ pub fn save_coord_to_cache(key: String, val: Coord) {
 
 pub fn save_key_to_cache(key: String, val: Value) {
     let cache_file = get_cache_file().unwrap();
-    println!("Caching {key} as {val} to {}", cache_file.display());
+    cache_println!("Caching {key} as {val} to {}", cache_file.display());
     if !cache_file.exists() {
         std::fs::write(&cache_file, "{}").unwrap();
     }
@@ -408,5 +420,5 @@ pub fn save_key_to_cache(key: String, val: Value) {
         m.insert(key, val);
     }
     std::fs::write(cache_file, serde_json::to_string(&cache).unwrap()).unwrap();
-    println!("Successfully written cache {cache}");
+    cache_println!("Successfully written cache {cache}");
 }
