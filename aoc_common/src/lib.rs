@@ -25,6 +25,9 @@ pub const fn is_example() -> bool {
 pub trait InputParser {
     type Res;
     fn parse(input: String) -> Self::Res;
+    fn parse_str(input: &str) -> Self::Res {
+        Self::parse(input.to_owned())
+    }
 }
 
 pub struct Lines {}
@@ -37,10 +40,76 @@ impl InputParser for Lines {
 
 pub type CoordsResult = BTreeMap<i64, BTreeMap<i64, char>>;
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Coord {
     pub x: i64,
     pub y: i64,
+}
+
+impl std::ops::Add<Coord> for Coord {
+    type Output = Self;
+
+    fn add(self, rhs: Self) -> Self {
+        Coord {
+            x: self.x + rhs.x,
+            y: self.y + rhs.y,
+        }
+    }
+}
+
+impl std::ops::Sub<Coord> for Coord {
+    type Output = Self;
+
+    fn sub(self, rhs: Self) -> Self {
+        Coord {
+            x: self.x - rhs.x,
+            y: self.y - rhs.y,
+        }
+    }
+}
+
+impl std::ops::Mul<i64> for Coord {
+    type Output = Self;
+
+    fn mul(self, rhs: i64) -> Self {
+        Coord {
+            x: self.x * rhs,
+            y: self.y * rhs,
+        }
+    }
+}
+
+impl std::ops::Div<i64> for Coord {
+    type Output = Self;
+
+    fn div(self, rhs: i64) -> Self {
+        Coord {
+            x: self.x / rhs,
+            y: self.y / rhs,
+        }
+    }
+}
+
+impl std::ops::Neg for Coord {
+    type Output = Self;
+
+    fn neg(self) -> Self {
+        Coord {
+            x: -self.x,
+            y: -self.y,
+        }
+    }
+}
+
+impl InputParser for Coord {
+    type Res = Self;
+    fn parse(input: String) -> Self {
+        let (x, y) = input.split_once(",").unwrap();
+        Coord {
+            x: x.parse().unwrap(),
+            y: y.parse().unwrap(),
+        }
+    }
 }
 
 impl Coord {
@@ -276,6 +345,37 @@ fn get_cache_file() -> Option<PathBuf> {
 }
 
 pub fn get_cached_line_result(line: usize) -> Option<i64> {
+    match get_cached_val(line.to_string())? {
+        Value::Number(val) => {
+            println!("Successfully found value {val} in cache");
+            val.as_i64()
+        }
+        _ => None,
+    }
+}
+
+pub fn get_coord_from_cache(key: String) -> Option<Coord> {
+    match get_cached_val(key)? {
+        Value::Array(mut arr) => {
+            let y = arr.pop()?;
+            let x = arr.pop()?;
+            if !arr.is_empty() {
+                return None;
+            }
+            match (x, y) {
+                (Value::Number(x), Value::Number(y)) => {
+                    let (x, y) = (x.as_i64()?, y.as_i64()?);
+                    println!("Successfully found value ({x}, {y}) in cache");
+                    Some(Coord { x, y })
+                }
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+pub fn get_cached_val(key: String) -> Option<Value> {
     let cache_file = get_cache_file()?;
     println!("Looking up cache @ {}", cache_file.display());
     if !cache_file.exists() {
@@ -284,30 +384,28 @@ pub fn get_cached_line_result(line: usize) -> Option<i64> {
     let contents = std::fs::read(cache_file).unwrap();
     let cache = serde_json::from_slice(&contents).ok()?;
     match cache {
-        Value::Object(m) => match m.get(&line.to_string())? {
-            Value::Number(val) => {
-                println!("Successfully found value {val} in cache");
-                val.as_i64()
-            }
-            _ => None,
-        },
+        Value::Object(m) => m.get(&key).cloned(),
         _ => None,
     }
 }
-
 pub fn save_line_result_to_cache(line: usize, val: i64) {
+    save_key_to_cache(line.to_string(), serde_json::json!(val))
+}
+
+pub fn save_coord_to_cache(key: String, val: Coord) {
+    save_key_to_cache(key, serde_json::json!([val.x, val.y]))
+}
+
+pub fn save_key_to_cache(key: String, val: Value) {
     let cache_file = get_cache_file().unwrap();
-    println!(
-        "Caching result {val} for line {line} to {}",
-        cache_file.display()
-    );
+    println!("Caching {key} as {val} to {}", cache_file.display());
     if !cache_file.exists() {
         std::fs::write(&cache_file, "{}").unwrap();
     }
     let contents = std::fs::read(&cache_file).unwrap();
     let mut cache = serde_json::from_slice(&contents).unwrap();
     if let Value::Object(ref mut m) = cache {
-        m.insert(line.to_string(), serde_json::json!(val));
+        m.insert(key, val);
     }
     std::fs::write(cache_file, serde_json::to_string(&cache).unwrap()).unwrap();
     println!("Successfully written cache {cache}");
