@@ -68,6 +68,7 @@ newyear() {
     for n in $(seq 1 $days); do
         nn=$(printf %02d $n)
         cat > "$top/$1/src/t$nn.rs" <<EOF
+#[allow(unused)]
 use crate::prelude::*;
 
 #[allow(unused)]

@@ -59,7 +59,7 @@ pub fn solve_07(part: usize, input: String) -> i64 {
             }
         };
     }
-    let target = if part == 1 { "SHOVEL" } else { "X" }.to_owned();
+    let target = if part == 1 { "SHOVEL" } else { "SHOVEL" }.to_owned();
     macro_rules! solved {
         ($target:expr) => {
             matches!(dict[$target][..], [At(_)])
@@ -100,6 +100,7 @@ pub fn solve_07(part: usize, input: String) -> i64 {
                 }
                 Between(a, b) => {
                     let Some(a) = eval(a, dict, seen) else {
+                        // eval(b, dict, seen);
                         continue;
                     };
                     let Some(b) = eval(b, dict, seen) else {
@@ -107,14 +108,15 @@ pub fn solve_07(part: usize, input: String) -> i64 {
                     };
                     result = Some((a + b) / 2);
                 }
-                RBetween(a, b) => {
+                RBetween(x, a) => {
+                    let Some(x) = eval(x, dict, seen) else {
+                        // eval(a, dict, seen);
+                        continue;
+                    };
                     let Some(a) = eval(a, dict, seen) else {
                         continue;
                     };
-                    let Some(b) = eval(b, dict, seen) else {
-                        continue;
-                    };
-                    result = Some(b - a * 2);
+                    result = Some(x * 2 - a);
                 }
             }
         }
