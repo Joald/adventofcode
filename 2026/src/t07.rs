@@ -59,11 +59,68 @@ pub fn solve_07(part: usize, input: String) -> i64 {
             }
         };
     }
-    let target = if part == 1 { "SHOVEL" } else { "SHOVEL" }.to_owned();
+    let target = if part == 1 { "SHOVEL" } else { "X" }.to_owned();
     macro_rules! solved {
         ($target:expr) => {
             matches!(dict[$target][..], [At(_)])
         };
+    }
+    macro_rules! froms {
+        ($target:expr) => {
+            dict[$target]
+                .iter()
+                .filter(|e| matches!(e, From(_, _)))
+                .cloned()
+                .collect_vec()
+        };
+    }
+    macro_rules! bets {
+        ($target:expr) => {
+            dict[$target]
+                .iter()
+                .filter(|e| matches!(e, Between(_, _)))
+                .cloned()
+                .collect_vec()
+        };
+    }
+    macro_rules! insert {
+        ($target:expr, $to_insert:expr) => {
+            dict.get_mut($target).unwrap().push($to_insert);
+        };
+    }
+
+    for k in dict.keys().cloned().collect_vec() {
+        for e in bets!(&k) {
+            let Between(l, r) = e else {
+                continue;
+            };
+            for e in froms!(&l) {
+                let From(c, lprim) = e else { continue };
+                if solved!(&lprim) {
+                    continue;
+                }
+                if lprim == r {
+                    insert!(&k, From(c / 2, r.clone()));
+                    insert!(&r, From(c / 2, k.clone()));
+                }
+                if lprim == k {
+                    todo!();
+                }
+            }
+            for e in froms!(&r) {
+                let From(c, rprim) = e else { continue };
+                if rprim == l && !solved!(&rprim) {
+                    insert!(&k, From(c / 2, l.clone()));
+                    insert!(&l, From(c / 2, k.clone()));
+                }
+                if rprim == k {
+                    todo!();
+                }
+            }
+            //          for e in froms!(&k) {
+            //              let From(c, kprim)
+            //          }
+        }
     }
 
     fn eval(

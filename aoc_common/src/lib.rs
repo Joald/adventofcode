@@ -420,5 +420,7 @@ pub fn save_key_to_cache(key: String, val: Value) {
         m.insert(key, val);
     }
     std::fs::write(cache_file, serde_json::to_string(&cache).unwrap()).unwrap();
-    cache_println!("Successfully written cache {cache}");
+    if var_or!("EXTRA_CACHE_LOGGING", "0") == 1{
+        cache_println!("Successfully written cache {cache}");
+    }
 }
