@@ -136,6 +136,24 @@ impl Coords {
             pt(*max, *maxrow.last_key_value().unwrap().0),
         )
     }
+    pub fn show(coords: &CoordsResult) -> String {
+        let (topleft, botright) = Coords::bounds(coords);
+        assert!(coords.keys().copied().collect_vec() == (topleft.x..botright.x + 1).collect_vec());
+        assert!({
+            let rng = (topleft.y..botright.y + 1).collect_vec();
+            coords
+                .values()
+                .all(|val| val.keys().copied().collect_vec() == rng)
+        });
+        let mut s = String::new();
+        for i in topleft.x..botright.x + 1 {
+            for j in topleft.y..botright.y + 1 {
+                s.push(coords[&i][&j]);
+            }
+            s.push('\n');
+        }
+        s
+    }
 }
 impl InputParser for Coords {
     type Res = CoordsResult;

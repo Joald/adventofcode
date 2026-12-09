@@ -124,10 +124,10 @@ pub fn solve_07(part: usize, input: String) -> i64 {
         }
     }
     println!("solving!");
-    let a = m.svd(true, true).solve(&b, 1e-5).unwrap();
+    let a = m.svd(true, true).solve(&b, 1e-10).unwrap();
 
     println!(
-        "{},{}",
+        "{a}\n\n{},{}",
         a[ident_to_col[&target] * 2],
         a[ident_to_col[&target] * 2 + 1]
     );
