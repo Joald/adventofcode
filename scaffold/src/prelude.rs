@@ -20,3 +20,5 @@ pub use std::collections::HashMap;
 pub use std::collections::HashSet;
 #[allow(unused)]
 pub use std::collections::VecDeque;
+
+pub extern crate nalgebra as na;

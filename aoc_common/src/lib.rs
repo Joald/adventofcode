@@ -388,6 +388,9 @@ pub fn get_coord_from_cache(key: String) -> Option<Coord> {
 }
 
 pub fn get_cached_val(key: String) -> Option<Value> {
+    if var_or!("SKIP_CACHE", "0") == 1 {
+        return None;
+    }
     let cache_file = get_cache_file()?;
     cache_println!("Looking up cache @ {}", cache_file.display());
     if !cache_file.exists() {
@@ -409,6 +412,9 @@ pub fn save_coord_to_cache(key: String, val: Coord) {
 }
 
 pub fn save_key_to_cache(key: String, val: Value) {
+    if var_or!("SKIP_CACHE", "0") == 1 {
+        return;
+    }
     let cache_file = get_cache_file().unwrap();
     cache_println!("Caching {key} as {val} to {}", cache_file.display());
     if !cache_file.exists() {
@@ -420,7 +426,7 @@ pub fn save_key_to_cache(key: String, val: Value) {
         m.insert(key, val);
     }
     std::fs::write(cache_file, serde_json::to_string(&cache).unwrap()).unwrap();
-    if var_or!("EXTRA_CACHE_LOGGING", "0") == 1{
+    if var_or!("EXTRA_CACHE_LOGGING", "0") == 1 {
         cache_println!("Successfully written cache {cache}");
     }
 }

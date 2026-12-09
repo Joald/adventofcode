@@ -2,7 +2,7 @@ use crate::prelude::*;
 
 #[allow(unused)]
 pub fn solve_07(part: usize, input: String) -> i64 {
-    #[derive(Debug, Clone)]
+    #[derive(Debug, Clone, PartialEq, Eq, Hash)]
     enum Expr {
         // K is at x
         At(String, Coord),
@@ -23,8 +23,9 @@ pub fn solve_07(part: usize, input: String) -> i64 {
         }
         fn subidents<'a>(&'a self) -> Vec<&'a str> {
             match self {
-                From(lhs, _, x) => vec![x],
+                From(lhs, _, x) => vec![lhs, x],
                 Between(lhs, x, y) => vec![lhs, x, y],
+                At(lhs, _) => vec![lhs],
                 _ => vec![],
             }
         }
@@ -34,37 +35,108 @@ pub fn solve_07(part: usize, input: String) -> i64 {
     let mut dict = HashMap::new();
     macro_rules! insert {
         ($target:expr, $to_insert:expr) => {
-            dict.entry($target).or_insert(vec![]).push($to_insert);
+            dict.entry($target).or_insert(hash![]).insert($to_insert);
         };
     }
+    macro_rules! link {
+        ($x:expr, $c:expr, $y:expr) => {
+            if $x != $y {
+                insert!($x.clone(), From($x.clone(), $c, $y.clone()));
+                //insert!($y.clone(), From($y.clone(), -$c, $x.clone()));
+            }
+        };
+    }
+
     for line in Lines::parse(input) {
         let (k, rhs) = line.split_once(" is ").unwrap();
         let k = k.to_owned();
         match &rhs[..3] {
             "at " => {
-                dict.insert(k.clone(), vec![At(k.clone(), Coord::parse_str(&rhs[3..]))]);
+                dict.insert(k.clone(), hash![At(k.clone(), Coord::parse_str(&rhs[3..]))]);
             }
             "bet" => {
                 let (l, r) = rhs["between ".len()..].split_once(" and ").unwrap();
                 let (l, r) = (l.to_owned(), r.to_owned());
                 let e = Between(k.clone(), l.clone(), r.clone());
                 insert!(k, e.clone());
-                insert!(l, e.clone());
-                insert!(r, e.clone());
+                //insert!(l, e.clone());
+                //insert!(r, e);
             }
             _ => {
                 let (coord, from) = rhs.split_once(" from ").unwrap();
                 let coord = Coord::parse_str(coord);
                 let from = from.to_owned();
-                insert!(k.clone(), From(k.clone(), coord, from.clone()));
-                insert!(from.clone(), From(from, -coord, k));
+                link!(k, coord, from);
             }
         };
     }
     let target = if part == 1 { "SHOVEL" } else { "X" }.to_owned();
+
+    let ident_to_col: HashMap<_, _> = dict
+        .values()
+        .map(|s| s.iter().map(|e| e.subidents().into_iter()))
+        .flatten()
+        .flatten()
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .enumerate()
+        .map(|(i, e)| (e.to_owned(), i))
+        .collect();
+    println!("{dict:?}\n\n\n{ident_to_col:?}\n\n\n");
+    assert!(
+        ident_to_col.values().copied().sorted().collect_vec()
+            == (0..ident_to_col.len()).collect_vec()
+    );
+    let rows = dict.values().map(|s| s.len()).sum::<usize>() * 2;
+    let cols = ident_to_col.len() * 2;
+    println!("{rows}x{cols}");
+    let mut m = na::DMatrix::<f64>::zeros(rows, cols);
+    let mut b = na::DVector::<f64>::zeros(rows);
+
+    for (i, e) in dict.values().map(|s| s.iter()).flatten().enumerate() {
+        match e {
+            At(ident, c) => {
+                m[(i * 2, ident_to_col[ident] * 2)] = 1 as f64;
+                b[i * 2] = c.x as f64;
+                m[(i * 2 + 1, ident_to_col[ident] * 2 + 1)] = 1 as f64;
+                b[i * 2 + 1] = c.y as f64;
+            }
+            From(x, c, y) => {
+                // x = y + c
+                m[(i * 2, ident_to_col[x] * 2)] = 1 as f64;
+                m[(i * 2, ident_to_col[y] * 2)] = -1 as f64;
+                b[i * 2] = c.x as f64;
+                m[(i * 2 + 1, ident_to_col[x] * 2 + 1)] = 1 as f64;
+                m[(i * 2 + 1, ident_to_col[y] * 2 + 1)] = -1 as f64;
+                b[i * 2 + 1] = c.y as f64;
+            }
+            Between(x, l, r) => {
+                // x = (l + r) / 2
+                // x = 1/2 l + 1/2 r
+                // x -1/2 l - 1/2 r = 0
+                m[(i * 2, ident_to_col[x] * 2)] = 1 as f64;
+                m[(i * 2, ident_to_col[l] * 2)] = -0.5;
+                m[(i * 2, ident_to_col[r] * 2)] = -0.5;
+                m[(i * 2 + 1, ident_to_col[x] * 2 + 1)] = 1 as f64;
+                m[(i * 2 + 1, ident_to_col[l] * 2 + 1)] = -0.5;
+                m[(i * 2 + 1, ident_to_col[r] * 2 + 1)] = -0.5;
+            }
+        }
+    }
+    println!("solving!");
+    let a = m.svd(true, true).solve(&b, 1e-5).unwrap();
+
+    println!(
+        "{},{}",
+        a[ident_to_col[&target] * 2],
+        a[ident_to_col[&target] * 2 + 1]
+    );
+    0
+}
+/*
     macro_rules! solved {
         ($target:expr) => {
-            matches!(dict[$target][..], [At(_, _)])
+            dict[$target].len() == 1 && matches!(dict[$target].iter().next(), Some(At(_, _)))
         };
     }
     macro_rules! froms {
@@ -86,67 +158,89 @@ pub fn solve_07(part: usize, input: String) -> i64 {
         };
     }
 
-    for ident in dict.keys().cloned().collect_vec() {
-        for e in bets!(&ident) {
-            let Between(k, l, r) = e else {
-                continue;
-            };
-            if k != ident {
-                continue;
-            }
-            // k = (l + r) / 2
-            // therefore: 2k = l + r, so
-            // l = 2k - r
-            // r = 2k - l
-            for e in froms!(&l) {
-                let From(_, c, lprim) = e else { continue };
-                if solved!(&lprim) {
+    let mut epoch = 0;
+    loop {
+        epoch += 1;
+        println!("transitive closure epoch {epoch}");
+        let exprs: usize = dict.values().map(|s| s.len()).sum();
+
+        for ident in dict.keys().cloned().collect_vec() {
+            for e in bets!(&ident) {
+                let Between(k, mut l, mut r) = e else {
+                    continue;
+                };
+                if k != ident {
                     continue;
                 }
+                macro_rules! badoing {
+                    () => {
+                        // k = (l + r) / 2
+                        // therefore: 2k = l + r, so
+                        // l = 2k - r
+                        // r = 2k - l
+                        for e in froms!(&l) {
+                            let From(_, c, lprim) = e else { continue };
+                            if solved!(&lprim) {
+                                continue;
+                            }
 
-                // l = r + c
-                if lprim == r {
-                    // TODO check indents?
-                    // therefore k = (r + c + r) / 2, so k = l + c/2
-                    insert!(k.clone(), From(k.clone(), c / 2, r.clone()));
-                    // therefore r = 2k - r - c, so 2r = 2k - c, so r = k - c/2
-                    insert!(r.clone(), From(r.clone(), -c / 2, k.clone()));
+                            // l = r + c
+                            // therefore r = l - c
+                            if lprim == r {
+                                // therefore k = (r + c + r) / 2, so k = r + c/2
+                                link!(k, c / 2, r);
+                                // therefore k = (l + l - c) / 2 so k = l - c /2
+                                link!(l, c / 2, k);
+                            }
+                            // l = k + c
+                            // therefore k = l - c
+                            if lprim == k {
+                                // therefore k = (k + c + r) / 2, so 2k = k + c + r so k = c + r
+                                link!(k, c, r);
+                                // therefore r = 2l - 2c - l = l - 2c
+                                link!(l, c * 2, r);
+                            }
+                        }
+                    };
                 }
-                // l = k + c
-                if lprim == k {
-                    todo!();
-                }
+                badoing!();
+                (l, r) = (r, l);
+                badoing!();
             }
-            for e in froms!(&r) {
-                let From(_, c, rprim) = e else { continue };
-                if solved!(&rprim) {
+
+            for e in froms!(&ident) {
+                let From(_, c, mid) = e else {
                     continue;
-                }
-
-                if rprim == l {
-                    insert!(k.clone(), From(k.clone(), c / 2, l.clone()));
-                    insert!(l.clone(), From(l.clone(), c / 2, k.clone()));
-                }
-                if rprim == k {
-                    todo!();
+                };
+                for e in froms!(&mid) {
+                    let From(_, cprim, far) = e else {
+                        continue;
+                    };
+                    link!(ident, c + cprim, far);
                 }
             }
-            //          for e in froms!(&k) {
-            //              let From(c, kprim)
-            //          }
+        }
+        let exprs2: usize = dict.values().map(|s| s.len()).sum();
+        if exprs == exprs2 {
+            break;
         }
     }
 
     fn eval(
         ident: String,
-        dict: &mut HashMap<String, Vec<Expr>>,
+        dict: &mut HashMap<String, HashSet<Expr>>,
         seen: &mut HashSet<String>,
     ) -> Option<Coord> {
         if !dict.contains_key(&ident) {
             panic!("key {ident} not found");
         }
+        macro_rules! solve {
+            ($target:expr, $value:expr) => {
+                dict.insert($target.clone(), hash![At($target, $value)]);
+            };
+        }
         if let Some(result) = get_coord_from_cache(ident.clone()) {
-            dict.insert(ident.clone(), vec![At(ident, result)]);
+            solve!(ident, result);
             return Some(result);
         }
         let exprs = dict[&ident]
@@ -197,8 +291,7 @@ pub fn solve_07(part: usize, input: String) -> i64 {
         if let Some(result) = result {
             println!("{}{ident} ===> {result:?}", " ".repeat(seen.len() + 1));
             save_coord_to_cache(ident.clone(), result);
-            dict.entry(ident.clone())
-                .insert_entry(vec![At(ident, result)]);
+            solve!(ident, result);
         } else {
             println!("{}{ident} bailing!", " ".repeat(seen.len() + 1));
         }
@@ -221,7 +314,7 @@ pub fn solve_07(part: usize, input: String) -> i64 {
                 .next()
                 .cloned()
             {
-                dict.insert(ident.clone(), vec![solvable_expr]);
+                dict.insert(ident.clone(), hash![solvable_expr]);
                 println!("changed {ident}");
                 eval(ident, &mut dict, &mut HashSet::new());
                 changed = true;
@@ -234,4 +327,4 @@ pub fn solve_07(part: usize, input: String) -> i64 {
     }
 
     panic!("{:?}", eval(target, &mut dict, &mut HashSet::new()));
-}
+}*/
