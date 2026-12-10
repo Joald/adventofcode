@@ -32,7 +32,7 @@ pub fn solve_07(part: usize, input: String) -> i64 {
     }
     use Expr::*;
 
-    let mut dict = HashMap::new();
+    let mut dict: HashMap<_, HashSet<Expr>> = HashMap::new();
     macro_rules! insert {
         ($target:expr, $to_insert:expr) => {
             dict.entry($target).or_insert(hash![]).insert($to_insert);
@@ -52,7 +52,7 @@ pub fn solve_07(part: usize, input: String) -> i64 {
         let k = k.to_owned();
         match &rhs[..3] {
             "at " => {
-                dict.insert(k.clone(), hash![At(k.clone(), Coord::parse_str(&rhs[3..]))]);
+                insert!(k.clone(), At(k.clone(), Coord::parse_str(&rhs[3..])));
             }
             "bet" => {
                 let (l, r) = rhs["between ".len()..].split_once(" and ").unwrap();
