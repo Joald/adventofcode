@@ -1,10 +1,10 @@
-bd() { EXAMPLE=0 PART=1 cargo build; }
+bd() { EXAMPLE=0 PART=1 cargo build "$@"; }
 t() { export TASK_NUM="$1"; }
 dbg() { export DEBUG=$((1 - ${DEBUG:-0})); }
-p1() { EXAMPLE=0 PART=1 cargo run; }
-p2() { EXAMPLE=0 PART=2 cargo run; }
-e1() { EXAMPLE=1 PART=1 cargo run; }
-e2() { EXAMPLE=1 PART=2 cargo run; }
+p1() { PART=1 cargo run "$@"; }
+p2() { PART=2 cargo run "$@"; }
+e1() { EXAMPLE=1 PART=1 cargo run "$@"; }
+e2() { EXAMPLE=1 PART=2 cargo run "$@"; }
 _es() {
     task="$(printf "%02d" "$TASK_NUM")"
     for file in tasks/${task}/example_${PART}_*.txt; do
@@ -88,7 +88,6 @@ EOF
 }
 
 next() {
-    # usage: next [year] -- fetch today's input (default year: current)
     top=$(git rev-parse --show-toplevel) || return 1
     "$top/fetch" "$(date +%d)" "$@"
 }

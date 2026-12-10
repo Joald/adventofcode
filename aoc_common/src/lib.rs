@@ -126,6 +126,11 @@ pub fn pt(x: i64, y: i64) -> Coord {
 }
 
 pub struct Coords {}
+
+#[derive(Default, Clone)]
+pub struct CoordsDisplayOpts {
+    pub highlight: Vec<Coord>,
+}
 impl Coords {
     /// (top left, bottom right)
     pub fn bounds(coords: &CoordsResult) -> (Coord, Coord) {
@@ -136,7 +141,12 @@ impl Coords {
             pt(*max, *maxrow.last_key_value().unwrap().0),
         )
     }
+
     pub fn show(coords: &CoordsResult) -> String {
+        Self::show_with_opts(coords, CoordsDisplayOpts::default())
+    }
+
+    pub fn show_with_opts(coords: &CoordsResult, opts: CoordsDisplayOpts) -> String {
         let (topleft, botright) = Coords::bounds(coords);
         assert!(coords.keys().copied().collect_vec() == (topleft.x..botright.x + 1).collect_vec());
         assert!({
@@ -146,9 +156,14 @@ impl Coords {
                 .all(|val| val.keys().copied().collect_vec() == rng)
         });
         let mut s = String::new();
+        use colored::Colorize;
         for i in topleft.x..botright.x + 1 {
             for j in topleft.y..botright.y + 1 {
-                s.push(coords[&i][&j]);
+                if opts.highlight.contains(&pt(i, j)) {
+                    s += &format!("{}", coords[&i][&j].to_string().red().on_white());
+                } else {
+                    s.push(coords[&i][&j]);
+                }
             }
             s.push('\n');
         }

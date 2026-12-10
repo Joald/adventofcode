@@ -41,6 +41,7 @@ dependencies = [
 name = "aoc_common"
 version = "0.1.0"
 dependencies = [
+ "colored",
  "const-str",
  "itertools",
  "serde_json",
