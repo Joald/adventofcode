@@ -25,6 +25,10 @@ pub const fn is_example() -> bool {
 pub trait InputParser {
     type Res;
     fn parse(input: String) -> Self::Res;
+
+    // Convenience wrapper provided for ergonomics if you're fine with copying.
+    // You can always specialize a given type if no-clone performance is needed.
+    // But in practice you'll probably need to allocate O(n) anyway.
     fn parse_str(input: &str) -> Self::Res {
         Self::parse(input.to_owned())
     }

@@ -42,7 +42,7 @@ pub fn solve_07(part: usize, input: String) -> i64 {
         ($x:expr, $c:expr, $y:expr) => {
             if $x != $y {
                 insert!($x.clone(), From($x.clone(), $c, $y.clone()));
-                //insert!($y.clone(), From($y.clone(), -$c, $x.clone()));
+                insert!($y.clone(), From($y.clone(), -$c, $x.clone()));
             }
         };
     }
@@ -59,8 +59,8 @@ pub fn solve_07(part: usize, input: String) -> i64 {
                 let (l, r) = (l.to_owned(), r.to_owned());
                 let e = Between(k.clone(), l.clone(), r.clone());
                 insert!(k, e.clone());
-                //insert!(l, e.clone());
-                //insert!(r, e);
+                insert!(l, e.clone());
+                insert!(r, e);
             }
             _ => {
                 let (coord, from) = rhs.split_once(" from ").unwrap();
@@ -71,69 +71,69 @@ pub fn solve_07(part: usize, input: String) -> i64 {
         };
     }
     let target = if part == 1 { "SHOVEL" } else { "X" }.to_owned();
+    /*
+        let ident_to_col: HashMap<_, _> = dict
+            .values()
+            .map(|s| s.iter().map(|e| e.subidents().into_iter()))
+            .flatten()
+            .flatten()
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .enumerate()
+            .map(|(i, e)| (e.to_owned(), i))
+            .collect();
+        println!("{dict:?}\n\n\n{ident_to_col:?}\n\n\n");
+        assert!(
+            ident_to_col.values().copied().sorted().collect_vec()
+                == (0..ident_to_col.len()).collect_vec()
+        );
+        let rows = dict.values().map(|s| s.len()).sum::<usize>() * 2;
+        let cols = ident_to_col.len() * 2;
+        println!("{rows}x{cols}");
+        let mut m = na::DMatrix::<f64>::zeros(rows, cols);
+        let mut b = na::DVector::<f64>::zeros(rows);
 
-    let ident_to_col: HashMap<_, _> = dict
-        .values()
-        .map(|s| s.iter().map(|e| e.subidents().into_iter()))
-        .flatten()
-        .flatten()
-        .collect::<HashSet<_>>()
-        .into_iter()
-        .enumerate()
-        .map(|(i, e)| (e.to_owned(), i))
-        .collect();
-    println!("{dict:?}\n\n\n{ident_to_col:?}\n\n\n");
-    assert!(
-        ident_to_col.values().copied().sorted().collect_vec()
-            == (0..ident_to_col.len()).collect_vec()
-    );
-    let rows = dict.values().map(|s| s.len()).sum::<usize>() * 2;
-    let cols = ident_to_col.len() * 2;
-    println!("{rows}x{cols}");
-    let mut m = na::DMatrix::<f64>::zeros(rows, cols);
-    let mut b = na::DVector::<f64>::zeros(rows);
-
-    for (i, e) in dict.values().map(|s| s.iter()).flatten().enumerate() {
-        match e {
-            At(ident, c) => {
-                m[(i * 2, ident_to_col[ident] * 2)] = 1 as f64;
-                b[i * 2] = c.x as f64;
-                m[(i * 2 + 1, ident_to_col[ident] * 2 + 1)] = 1 as f64;
-                b[i * 2 + 1] = c.y as f64;
-            }
-            From(x, c, y) => {
-                // x = y + c
-                m[(i * 2, ident_to_col[x] * 2)] = 1 as f64;
-                m[(i * 2, ident_to_col[y] * 2)] = -1 as f64;
-                b[i * 2] = c.x as f64;
-                m[(i * 2 + 1, ident_to_col[x] * 2 + 1)] = 1 as f64;
-                m[(i * 2 + 1, ident_to_col[y] * 2 + 1)] = -1 as f64;
-                b[i * 2 + 1] = c.y as f64;
-            }
-            Between(x, l, r) => {
-                // x = (l + r) / 2
-                // x = 1/2 l + 1/2 r
-                // x -1/2 l - 1/2 r = 0
-                m[(i * 2, ident_to_col[x] * 2)] = 1 as f64;
-                m[(i * 2, ident_to_col[l] * 2)] = -0.5;
-                m[(i * 2, ident_to_col[r] * 2)] = -0.5;
-                m[(i * 2 + 1, ident_to_col[x] * 2 + 1)] = 1 as f64;
-                m[(i * 2 + 1, ident_to_col[l] * 2 + 1)] = -0.5;
-                m[(i * 2 + 1, ident_to_col[r] * 2 + 1)] = -0.5;
+        for (i, e) in dict.values().map(|s| s.iter()).flatten().enumerate() {
+            match e {
+                At(ident, c) => {
+                    m[(i * 2, ident_to_col[ident] * 2)] = 1 as f64;
+                    b[i * 2] = c.x as f64;
+                    m[(i * 2 + 1, ident_to_col[ident] * 2 + 1)] = 1 as f64;
+                    b[i * 2 + 1] = c.y as f64;
+                }
+                From(x, c, y) => {
+                    // x = y + c
+                    m[(i * 2, ident_to_col[x] * 2)] = 1 as f64;
+                    m[(i * 2, ident_to_col[y] * 2)] = -1 as f64;
+                    b[i * 2] = c.x as f64;
+                    m[(i * 2 + 1, ident_to_col[x] * 2 + 1)] = 1 as f64;
+                    m[(i * 2 + 1, ident_to_col[y] * 2 + 1)] = -1 as f64;
+                    b[i * 2 + 1] = c.y as f64;
+                }
+                Between(x, l, r) => {
+                    // x = (l + r) / 2
+                    // x = 1/2 l + 1/2 r
+                    // x -1/2 l - 1/2 r = 0
+                    m[(i * 2, ident_to_col[x] * 2)] = 1 as f64;
+                    m[(i * 2, ident_to_col[l] * 2)] = -0.5;
+                    m[(i * 2, ident_to_col[r] * 2)] = -0.5;
+                    m[(i * 2 + 1, ident_to_col[x] * 2 + 1)] = 1 as f64;
+                    m[(i * 2 + 1, ident_to_col[l] * 2 + 1)] = -0.5;
+                    m[(i * 2 + 1, ident_to_col[r] * 2 + 1)] = -0.5;
+                }
             }
         }
-    }
-    println!("solving!");
-    let a = m.svd(true, true).solve(&b, 1e-13).unwrap();
+        println!("solving!");
+        let a = m.svd(true, true).solve(&b, 1e-13).unwrap();
 
-    println!(
-        "{a}\n\n{},{}",
-        a[ident_to_col[&target] * 2],
-        a[ident_to_col[&target] * 2 + 1]
-    );
-    0
-}
-/*
+        println!(
+            "{a}\n\n{},{}",
+            a[ident_to_col[&target] * 2],
+            a[ident_to_col[&target] * 2 + 1]
+        );
+        0
+    }
+    */
     macro_rules! solved {
         ($target:expr) => {
             dict[$target].len() == 1 && matches!(dict[$target].iter().next(), Some(At(_, _)))
@@ -327,4 +327,4 @@ pub fn solve_07(part: usize, input: String) -> i64 {
     }
 
     panic!("{:?}", eval(target, &mut dict, &mut HashSet::new()));
-}*/
+}
