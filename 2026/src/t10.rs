@@ -3,9 +3,13 @@ use crate::prelude::*;
 
 #[allow(unused)]
 pub fn solve_10(part: usize, input: String) -> i64 {
+    use rayon::iter::ParallelIterator;
+    use rayon::iter::IntoParallelIterator;
     input
         .split("\n\n")
-        .map(|region| {
+        .enumerate()
+        .collect_vec().into_par_iter()
+        .map(|(i, region)| {
             let coords = Coords::parse_str(region);
             let (topleft, botright) = Coords::bounds(&coords);
 
@@ -28,7 +32,7 @@ pub fn solve_10(part: usize, input: String) -> i64 {
         
             // for part 1, any direction is equivalent, so go from the target
             // to build visited into a "where to go next" hint
-            let p1sum = shelters
+            let p1s = shelters.clone()
                 .into_iter()
                 .map(|(rx, ry)| {
                     let mut q = vec![(rx, ry, 0)];
@@ -45,11 +49,14 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                     }
                     result
                 })
-                .sum::<i64>();
+                .collect_vec();
+
             if part == 1 {
-                p1sum
+                p1s.into_iter().sum()
             } else {
+                let lower_bound = p1s.into_iter().min().unwrap();
                 let hint: HashMap<_,_> = visited.into_iter().map(|(from, to)| (Coord::from_pair(from), Coord::from_pair(to))).collect();
+                #[derive(Clone, Copy)]
                 enum Dir {
                     Up,
                     Down,
@@ -57,6 +64,7 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                     Right,
                 }
                 use Dir::*;
+                #[derive(Clone)]
                 struct Candidate {
                     dir: Dir,
                     positions: Vec<Coord>,
@@ -72,7 +80,7 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                     Left => coord - pt(0, -1),
                     Right => coord - pt(0, 1),
                 };
-                let s = vec![];
+                let mut s = Vec::<Decision>::new();
                 let start = robots.into_iter().map(Coord::from_pair).collect_vec();
                 let finish = shelters.into_iter().map(Coord::from_pair).collect_vec();
                 let mut cur = start.clone();
@@ -88,9 +96,32 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                         cur.iter().all(|c| at!(c) == 'S')
                     };
                 }
-                loop {
+                let mut bests = HashMap::<u64,usize>::new();
+                macro_rules! hash {
+                    ($pos:expr) => {{
+                        use std::hash::Hash;
+                        use std::hash::Hasher;
+                        let mut h = std::hash::DefaultHasher::new();
+                        for i in $pos.iter() {
+                            i.hash(&mut h);
+                        }
+                        h.finish()
+                    }}
+                }
+                'outer: loop {
+                    let h = hash!(cur);
+                    let best = bests.entry(h).or_insert(usize::MAX);
+                    *best = (*best).min(s.len());
+
+                    dprintln!("{}", Coords::show_with_opts(&coords, CoordsDisplayOpts{highlight: cur.clone()}));
                     if cur == finish {
+                        if (s.len() as i64) < min_result {
+                            println!("{i} = New result: {}", s.len());
+                        }
                         min_result = min_result.min(s.len() as i64);
+                        if min_result == lower_bound {
+                            return min_result;
+                        }
                     }
 
                     let mut cands = [Up, Down, Left, Right]
@@ -108,22 +139,32 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                             }
                         })
                             .filter(|cand| {
-                            // don't go back to the same place
-                            !s.last().is_some_and(|c|c.from == cand.positions)
+                            // don't go back to a place on the stack
+                            !s.iter().any(|c |c.from == cand.positions)
                             // heuristic: don't go away from the target in all positions
                             && !cand.positions.iter().zip(cur.iter()).all(|(cand_i,cur_i)| hint[cur_i] != *cand_i)
+                            // don't go back to a place where we visited with a smaller stack
+                            && bests.get(&hash!(cand.positions)).is_none_or(|prev|*prev > s.len())
                         })
                         // worst-to-best so we can .pop() the first candidate
                         .sorted_by_key(|cand| {
                             cand.positions.iter().zip(cur.iter()).filter(|(cand_i, cur_i)|hint[cur_i] == **cand_i).count()
                         })
                         .collect_vec();
+
                     if cands.is_empty() {
+                        dprintln!("Backtracking!");
                         //backtrack 
-                        let Some(Decision {
-                            from,_,remaining
-                        }) = s.pop() else {
-                            break;
+                        while let Some(Decision {
+                            from,taken,mut remaining,
+                        }) = s.pop()  {
+
+                            if let Some(cand) = remaining.pop() {
+                                cur = cand.positions.clone();
+                                s.push(Decision {from, taken:cand, remaining});
+                                continue 'outer;
+                            }
+                            cur = from;
                         };
 
 
@@ -134,10 +175,8 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                             taken:cand.clone(),
                             remaining:cands
                         });
-                        cur = 
-
+                        cur = cand.positions;
                     }
-
                 }
 
                 min_result

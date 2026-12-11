@@ -3,9 +3,9 @@ mod exs;
 mod generic;
 mod prelude;
 
-use aoc_macros::days;
-use crate::prelude::*;
 use crate::generic::*;
+use crate::prelude::*;
+use aoc_macros::days;
 
 days!(mods);
 

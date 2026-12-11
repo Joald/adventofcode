@@ -141,8 +141,20 @@ impl Coords {
         let (min, minrow) = coords.first_key_value().unwrap();
         let (max, maxrow) = coords.last_key_value().unwrap();
         (
-            pt(*min, *minrow.first_key_value().unwrap().0),
-            pt(*max, *maxrow.last_key_value().unwrap().0),
+            pt(
+                *min,
+                *minrow
+                    .first_key_value()
+                    .expect("Coords::bounds: first row empty")
+                    .0,
+            ),
+            pt(
+                *max,
+                *maxrow
+                    .last_key_value()
+                    .expect("Coords::bounds: last row empty")
+                    .0,
+            ),
         )
     }
 
