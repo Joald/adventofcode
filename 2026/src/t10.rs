@@ -8,9 +8,9 @@ pub fn solve_10(part: usize, input: String) -> i64 {
     input
         .split("\n\n")
         .enumerate()
-        .skip(2)
-        //      .collect_vec()
-        //      .into_par_iter()
+        //.skip(2)
+        .collect_vec()
+        .into_par_iter()
         .map(|(region_i, region)| {
             let coords = Coords::parse_str(region);
             let (topleft, botright) = Coords::bounds(&coords);
