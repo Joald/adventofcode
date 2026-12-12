@@ -3,12 +3,13 @@ use crate::prelude::*;
 
 #[allow(unused)]
 pub fn solve_10(part: usize, input: String) -> i64 {
-    use rayon::iter::ParallelIterator;
     use rayon::iter::IntoParallelIterator;
+    use rayon::iter::ParallelIterator;
     input
         .split("\n\n")
         .enumerate()
-        .collect_vec().into_par_iter()
+        .collect_vec()
+        .into_par_iter()
         .map(|(region_i, region)| {
             let coords = Coords::parse_str(region);
             let (topleft, botright) = Coords::bounds(&coords);
@@ -22,6 +23,7 @@ pub fn solve_10(part: usize, input: String) -> i64 {
             let robots = bounds!().filter(|(x, y)| coords[x][y] == '@').collect_vec();
             let shelters = bounds!().filter(|(x, y)| coords[x][y] == 'S').collect_vec();
             let mut visited = HashMap::new();
+            let mut dist = HashMap::new();
             macro_rules! neis {
                 ($x:expr,$y:expr) => {
                     neis($x, $y, &coords, NeiDirs::BaseFour)
@@ -29,14 +31,16 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                         .filter(|(x, y, c)| !visited.contains_key(&(*x, *y)) && *c != '#')
                 };
             }
-        
+
             // for part 1, any direction is equivalent, so go from the target
             // to build visited into a "where to go next" hint
-            let p1s = shelters.clone()
+            let p1s = shelters
+                .clone()
                 .into_iter()
                 .map(|(rx, ry)| {
                     let mut q = vec![(rx, ry, 0)];
                     visited.insert((rx, ry), (-1, -1));
+                    dist.insert(pt(rx, ry), 0);
                     let mut result = -1;
                     while let Some((x, y, cnt)) = q.pop() {
                         for (nx, ny, c) in neis!(x, y).collect_vec() {
@@ -44,6 +48,8 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                                 result = cnt + 1;
                             }
                             visited.insert((nx, ny), (x, y));
+                            dist.insert(pt(nx, ny), cnt + 1);
+
                             q.push((nx, ny, cnt + 1));
                         }
                     }
@@ -55,8 +61,11 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                 p1s.into_iter().sum()
             } else {
                 let lower_bound = p1s.into_iter().min().unwrap();
-                let hint: HashMap<_,_> = visited.into_iter().map(|(from, to)| (Coord::from_pair(from), Coord::from_pair(to))).collect();
-                #[derive(Clone, Copy)]
+                let hint: HashMap<_, _> = visited
+                    .into_iter()
+                    .map(|(from, to)| (Coord::from_pair(from), Coord::from_pair(to)))
+                    .collect();
+                #[derive(Clone, Copy, Debug)]
                 enum Dir {
                     Up,
                     Down,
@@ -64,11 +73,12 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                     Right,
                 }
                 use Dir::*;
-                #[derive(Clone)]
+                #[derive(Clone, Debug)]
                 struct Candidate {
                     dir: Dir,
                     positions: Vec<Coord>,
                 }
+                #[derive(Clone, Debug)]
                 struct Decision {
                     from: Vec<Coord>,
                     taken: Candidate,
@@ -96,7 +106,7 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                         cur.iter().all(|c| at!(c) == 'S')
                     };
                 }
-                let mut bests = HashMap::<u64,usize>::new();
+                let mut bests = HashMap::<u64, usize>::new();
                 macro_rules! hash {
                     ($pos:expr) => {{
                         use std::hash::Hash;
@@ -106,19 +116,27 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                             i.hash(&mut h);
                         }
                         h.finish()
-                    }}
+                    }};
                 }
                 'outer: loop {
                     let h = hash!(cur);
                     let best = bests.entry(h).or_insert(usize::MAX);
                     if *best < s.len() {
                         println!("dup!");
-                        // we were already here 
+                        // we were already here
                         continue;
                     }
                     *best = (*best).min(s.len());
 
-                    dprintln!("{}", Coords::show_with_opts(&coords, CoordsDisplayOpts{highlight: cur.clone()}));
+                    dprintln!(
+                        "{}",
+                        Coords::show_with_opts(
+                            &coords,
+                            CoordsDisplayOpts {
+                                highlight: cur.clone()
+                            }
+                        )
+                    );
                     if cur == finish {
                         if (s.len() as i64) < min_result {
                             println!("{region_i}: New result: {}", s.len());
@@ -144,41 +162,72 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                             }
                         })
                         .filter(|cand| {
-                            // don't go back to a place on the stack
-                            !s.iter().any(|c |c.from == cand.positions)
                             // heuristic: don't go away from the target in all positions
-                            && !cand.positions.iter().zip(cur.iter()).all(|(cand_i,cur_i)| hint[cur_i] != *cand_i)
+                            let pessimistic = cand
+                                .positions
+                                .iter()
+                                .zip(cur.iter())
+                                .all(|(cand_i, cur_i)| hint[cur_i] != *cand_i);
                             // don't go back to a place where we visited with a smaller stack
-                            && bests.get(&hash!(cand.positions)).is_none_or(|prev|*prev > s.len())
+                            let best_for_position = bests
+                                .get(&hash!(cand.positions))
+                                .is_none_or(|prev| *prev > s.len());
+                            !pessimistic && best_for_position
                         })
                         // worst-to-best so we can .pop() the first candidate
                         .sorted_by_key(|cand| {
-                            cand.positions.iter().zip(cur.iter()).filter(|(cand_i, cur_i)|hint[cur_i] == **cand_i).count()
+                            // prioritise highest number of coords moving in the right direction -
+                            // meh?
+                            //cand.positions.iter().zip(cur.iter()).filter(|(cand_i, cur_i)|hint[cur_i] == **cand_i).count()
+                            // prioritise lowest sum of distances to target
+                            std::cmp::Reverse({
+                                let progress = cand
+                                    .positions
+                                    .iter()
+                                    .zip(cur.iter())
+                                    .map(|(cand_i, cur_i)| {
+                                        let diff = dist[cand_i] - dist[cur_i];
+                                        // penalize going back on yourself
+                                        if diff < 0 { diff * 1000 } else { diff }
+                                    })
+                                    .sum::<i64>();
+                                let max_dist = cand
+                                    .positions
+                                    .iter()
+                                    .map(|cand_i| dist[cand_i])
+                                    .max()
+                                    .unwrap();
+                                max_dist * 100 + progress
+                            })
                         })
                         .collect_vec();
 
                     if cands.is_empty() {
-                        dprintln!("Backtracking!");
-                        //backtrack 
+                        dprintln!("Backtracking! {s:?}");
+                        //backtrack
                         while let Some(Decision {
-                            from,taken,mut remaining,
-                        }) = s.pop()  {
-
+                            from,
+                            taken,
+                            mut remaining,
+                        }) = s.pop()
+                        {
                             if let Some(cand) = remaining.pop() {
                                 cur = cand.positions.clone();
-                                s.push(Decision {from, taken:cand, remaining});
+                                s.push(Decision {
+                                    from,
+                                    taken: cand,
+                                    remaining,
+                                });
                                 continue 'outer;
                             }
                             cur = from;
-                        };
-
-
+                        }
                     } else {
                         let cand = cands.pop().unwrap();
                         s.push(Decision {
-                            from:cur,
-                            taken:cand.clone(),
-                            remaining:cands
+                            from: cur,
+                            taken: cand.clone(),
+                            remaining: cands,
                         });
                         cur = cand.positions;
                     }
