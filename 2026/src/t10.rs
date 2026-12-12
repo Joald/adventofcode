@@ -9,7 +9,7 @@ pub fn solve_10(part: usize, input: String) -> i64 {
         .split("\n\n")
         .enumerate()
         .collect_vec().into_par_iter()
-        .map(|(i, region)| {
+        .map(|(region_i, region)| {
             let coords = Coords::parse_str(region);
             let (topleft, botright) = Coords::bounds(&coords);
 
@@ -111,12 +111,17 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                 'outer: loop {
                     let h = hash!(cur);
                     let best = bests.entry(h).or_insert(usize::MAX);
+                    if *best < s.len() {
+                        println!("dup!");
+                        // we were already here 
+                        continue;
+                    }
                     *best = (*best).min(s.len());
 
                     dprintln!("{}", Coords::show_with_opts(&coords, CoordsDisplayOpts{highlight: cur.clone()}));
                     if cur == finish {
                         if (s.len() as i64) < min_result {
-                            println!("{i} = New result: {}", s.len());
+                            println!("{region_i}: New result: {}", s.len());
                         }
                         min_result = min_result.min(s.len() as i64);
                         if min_result == lower_bound {
@@ -178,6 +183,7 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                         cur = cand.positions;
                     }
                 }
+                println!("{region_i} done");
 
                 min_result
             }
