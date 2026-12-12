@@ -396,7 +396,7 @@ fn get_cache_file(suff: &str) -> Option<PathBuf> {
     }
     .to_owned();
     let aoc_dir = year_dir.parent().unwrap().file_name().unwrap().to_str();
-    if std::env::var("AOC_YEAR_DIR").is_none()
+    if std::env::var("AOC_YEAR_DIR").is_err()
         && aoc_dir != Some("adventofcode")
         && aoc_dir != Some("aoc")
     {
