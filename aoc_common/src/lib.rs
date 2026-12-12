@@ -384,8 +384,9 @@ fn get_cache_file(suff: &str) -> Option<PathBuf> {
     let part = var_or!("PART", "2");
     let task_num = var_or!("TASK_NUM", "1");
 
-    let pwd = std::env::current_dir()
-        .expect("current dir to be accessible")
+    let pwd = std::env::var("AOC_YEAR_DIR")
+        .map(PathBuf::from)
+        .unwrap_or(std::env::current_dir().expect("current dir to be accessible"))
         .canonicalize()
         .ok()?;
     let mut year_dir = if pwd.file_name().unwrap() == "src" {
@@ -395,7 +396,10 @@ fn get_cache_file(suff: &str) -> Option<PathBuf> {
     }
     .to_owned();
     let aoc_dir = year_dir.parent().unwrap().file_name().unwrap().to_str();
-    if aoc_dir != Some("adventofcode") && aoc_dir != Some("aoc") {
+    if std::env::var("AOC_YEAR_DIR").is_none()
+        && aoc_dir != Some("adventofcode")
+        && aoc_dir != Some("aoc")
+    {
         panic!("Not in a year dir, avoiding pollution of random files!");
     }
     year_dir.push("cache");
