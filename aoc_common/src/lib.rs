@@ -394,7 +394,8 @@ fn get_cache_file(suff: &str) -> Option<PathBuf> {
         &pwd
     }
     .to_owned();
-    if year_dir.parent().unwrap().file_name().unwrap().to_str() != Some("adventofcode") {
+    let aoc_dir = year_dir.parent().unwrap().file_name().unwrap().to_str();
+    if aoc_dir != Some("adventofcode") && aoc_dir != Some("aoc") {
         panic!("Not in a year dir, avoiding pollution of random files!");
     }
     year_dir.push("cache");
