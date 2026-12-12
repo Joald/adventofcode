@@ -95,7 +95,7 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                 let start = robots.into_iter().map(Coord::from_pair).collect_vec();
                 let finish = shelters.into_iter().map(Coord::from_pair).collect_vec();
                 let mut cur = start.clone();
-                let mut min_result = i64::MAX;
+                let mut min_result = get_cached_line_result(region_i).unwrap_or(i64::MAX);
 
                 macro_rules! at {
                     ($coord:expr) => {
@@ -141,6 +141,7 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                     if cur == finish {
                         if (s.len() as i64) < min_result {
                             println!("{region_i}: New result: {}", s.len());
+                            save_line_result_to_cache(region_i, s.len() as i64);
                         }
                         min_result = min_result.min(s.len() as i64);
                         if min_result == lower_bound {

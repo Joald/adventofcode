@@ -380,7 +380,7 @@ macro_rules! cache_println {
     };
 }
 
-fn get_cache_file() -> Option<PathBuf> {
+fn get_cache_file(suff: &str) -> Option<PathBuf> {
     let part = var_or!("PART", "2");
     let task_num = var_or!("TASK_NUM", "1");
 
@@ -404,7 +404,7 @@ fn get_cache_file() -> Option<PathBuf> {
         .create(&cache_dir)
         .unwrap();
     cache_dir.push(format!(
-        "cache_{task_num}_part{part}_{}.json",
+        "cache_{task_num}_part{part}_{}{suff}.json",
         if is_example() { "ex" } else { "real" }
     ));
     let cache_file = cache_dir;
@@ -446,7 +446,7 @@ pub fn get_cached_val(key: String) -> Option<Value> {
     if var_or!("SKIP_CACHE", "0") == 1 {
         return None;
     }
-    let cache_file = get_cache_file()?;
+    let cache_file = get_cache_file(&key)?;
     cache_println!("Looking up cache @ {}", cache_file.display());
     if !cache_file.exists() {
         return None;
@@ -470,7 +470,7 @@ pub fn save_key_to_cache(key: String, val: Value) {
     if var_or!("SKIP_CACHE", "0") == 1 {
         return;
     }
-    let cache_file = get_cache_file().unwrap();
+    let cache_file = get_cache_file(&key).unwrap();
     cache_println!("Caching {key} as {val} to {}", cache_file.display());
     if !cache_file.exists() {
         std::fs::write(&cache_file, "{}").unwrap();
