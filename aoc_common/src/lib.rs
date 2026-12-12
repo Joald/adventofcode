@@ -44,10 +44,16 @@ impl InputParser for Lines {
 
 pub type CoordsResult = BTreeMap<i64, BTreeMap<i64, char>>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Coord {
     pub x: i64,
     pub y: i64,
+}
+
+impl std::fmt::Debug for Coord {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "({},{})", self.x, self.y)
+    }
 }
 
 impl std::ops::Add<Coord> for Coord {

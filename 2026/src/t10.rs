@@ -8,8 +8,9 @@ pub fn solve_10(part: usize, input: String) -> i64 {
     input
         .split("\n\n")
         .enumerate()
-        .collect_vec()
-        .into_par_iter()
+        .skip(2)
+        //      .collect_vec()
+        //      .into_par_iter()
         .map(|(region_i, region)| {
             let coords = Coords::parse_str(region);
             let (topleft, botright) = Coords::bounds(&coords);
@@ -202,8 +203,8 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                         })
                         .collect_vec();
 
-                    if cands.is_empty() {
-                        dprintln!("Backtracking! {s:?}");
+                    if cands.is_empty() || s.len() as i64 >= min_result {
+                        //dprintln!("Backtracking! {s:?}");
                         //backtrack
                         while let Some(Decision {
                             from,
