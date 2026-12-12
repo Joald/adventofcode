@@ -143,7 +143,7 @@ pub fn solve_10(part: usize, input: String) -> i64 {
                                     .collect_vec(),
                             }
                         })
-                            .filter(|cand| {
+                        .filter(|cand| {
                             // don't go back to a place on the stack
                             !s.iter().any(|c |c.from == cand.positions)
                             // heuristic: don't go away from the target in all positions
