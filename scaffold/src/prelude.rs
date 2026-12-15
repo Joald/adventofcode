@@ -1,4 +1,6 @@
 #[allow(unused)]
+pub(crate) use crate::dbg::dprint;
+#[allow(unused)]
 pub(crate) use crate::dbg::dprintln;
 #[allow(unused)]
 pub use aoc_common::*;

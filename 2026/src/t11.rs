@@ -70,82 +70,92 @@ pub fn solve_11(part: usize, input: String) -> i64 {
         }
         reg
     } else {
-        let mut solutions = vec![2026];
-        solutions.reserve_exact(1 << 36);
-        let mut new_sols = vec![];
-        new_sols.reserve_exact(1 << 36);
+        let mut solutions = IntervalSet::default();
+        solutions.add(2026, 2026);
+        let mut new_sols = IntervalSet::default();
         for (i, e) in exprs.enumerate().rev() {
-            print!("\n{i}: {} solutions", solutions.len());
+            dprint!("\n{i}: {} solutions", solutions.len());
             match e {
                 B(Plus(x)) => {
-                    for i in solutions.iter_mut() {
-                        *i -= x;
+                    for (i, m) in solutions.s {
+                        new_sols.s.insert((i - x, m));
                     }
-                    continue;
                 }
                 B(Minus(x)) => {
-                    for i in solutions.iter_mut() {
-                        *i = x - *i;
+                    for (i, m) in solutions.s {
+                        new_sols.s.insert((x - i, -m));
                     }
-                    continue;
                 }
                 If(IfGt(cond, Plus(x))) => {
-                    for i in solutions.iter().copied() {
-                        let modified = i - x;
-                        if i <= cond {
+                    for (l, r) in solutions.into_intervals() {
+                        let (ml, mr) = (l - x, r - x);
+                        if r <= cond {
                             // pass through the original value without modification
-                            new_sols.push(i);
+                            new_sols.add(l, r);
+                        } else if l <= cond {
+                            new_sols.add(l, cond);
                         }
-                        if modified > cond {
-                            new_sols.push(modified)
+                        if cond < ml {
+                            new_sols.add(ml, mr);
+                        } else if cond < mr {
+                            new_sols.add(cond + 1, mr);
                         }
                     }
                 }
                 If(IfLt(cond, Plus(x))) => {
-                    for i in solutions.iter().copied() {
-                        let modified = i - x;
-                        if i >= cond {
+                    for (l, r) in solutions.into_intervals() {
+                        let (ml, mr) = (l - x, r - x);
+                        if l >= cond {
                             // pass through the original value without modification
-                            new_sols.push(i);
+                            new_sols.add(l, r);
+                        } else if r >= cond {
+                            new_sols.add(cond, r);
                         }
-                        if modified < cond {
-                            new_sols.push(modified)
+                        if mr < cond {
+                            new_sols.add(ml, mr);
+                        } else if ml < cond {
+                            new_sols.add(ml, cond - 1);
                         }
                     }
                 }
                 If(IfGt(cond, Minus(x))) => {
-                    for i in solutions.iter().copied() {
-                        let modified = x - i;
-                        if i <= cond {
+                    for (l, r) in solutions.into_intervals() {
+                        let (mr, ml) = (x - l, x - r);
+                        if r <= cond {
                             // pass through the original value without modification
-                            new_sols.push(i);
+                            new_sols.add(l, r);
+                        } else if l <= cond {
+                            new_sols.add(l, cond);
                         }
-                        if modified > cond {
-                            new_sols.push(modified)
+                        if cond < ml {
+                            new_sols.add(ml, mr);
+                        } else if cond < mr {
+                            new_sols.add(cond + 1, mr);
                         }
                     }
                 }
                 If(IfLt(cond, Minus(x))) => {
-                    for i in solutions.iter().copied() {
-                        let modified = x - i;
-                        if i >= cond {
+                    for (l, r) in solutions.into_intervals() {
+                        let (mr, ml) = (x - l, x - r);
+                        if l >= cond {
                             // pass through the original value without modification
-                            new_sols.push(i);
+                            new_sols.add(l, r);
+                        } else if r >= cond {
+                            new_sols.add(cond, r);
                         }
-                        if modified < cond {
-                            new_sols.push(modified)
+                        if mr < cond {
+                            new_sols.add(ml, mr);
+                        } else if ml < cond {
+                            new_sols.add(ml, cond - 1);
                         }
                     }
                 }
             }
-            print!(" -> {} solutions, ", new_sols.len());
-            new_sols.sort();
-            new_sols.dedup();
-            print!("{} after dedup", new_sols.len());
-            std::mem::swap(&mut solutions, &mut new_sols);
-            new_sols.clear();
+            dprint!(" -> {} intervals", new_sols.len());
+            solutions = new_sols;
+            new_sols = IntervalSet::default();
         }
-        dprintln!("{solutions:?}");
-        solutions.len() as i64
+        dprintln!("\n{solutions}");
+        solutions.into_intervals().map(|(x, y)| y - x + 1).sum()
     }
 }

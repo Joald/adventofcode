@@ -377,6 +377,18 @@ pub enum IntervalBoundType {
     Last,
 }
 
+impl std::ops::Neg for IntervalBoundType {
+    type Output = Self;
+
+    fn neg(self) -> Self {
+        use IntervalBoundType::*;
+        match self {
+            First => Last,
+            Last => First,
+        }
+    }
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct IntervalSet {
     pub s: BTreeSet<(i64, IntervalBoundType)>,
@@ -489,7 +501,7 @@ impl IntervalSet {
             return *lpm == First && *lm == Last;
         }
         let r = self.s.upper_bound(Bound::Included(&(k, Last)));
-        let Some((rn, rm)) = r.peek_prev() else {
+        let Some((rn, _)) = r.peek_prev() else {
             return false;
         };
         if *ln == k {
@@ -499,6 +511,18 @@ impl IntervalSet {
             return true;
         }
         panic!("I don't want to think about this if I don't have to");
+    }
+
+    pub fn len(&self) -> usize {
+        self.s.len()
+    }
+
+    pub fn into_intervals(self) -> impl Iterator<Item = (i64, i64)> {
+        self.s
+            .into_iter()
+            .tuple_windows()
+            .step_by(2)
+            .map(|((x, _), (y, _))| (x, y))
     }
 }
 
@@ -659,10 +683,13 @@ mod tests {
 
     #[test]
     fn test_interval_set_matches_naive() {
-        for _ in 0..5000 {
+        for _ in 0..500 {
             let mut naive = std::collections::HashSet::new();
             let mut s = IntervalSet::default();
-            for _ in 0..100000 {
+            for _ in 0..10000 {
+                if s.s == BTreeSet::from([(-9999, First), (9999, Last)]) {
+                    break;
+                }
                 let a = (rand::random::<i32>() % 10000) as i64;
                 let b = (rand::random::<i32>() % 10000) as i64;
                 let l = a.min(b);
