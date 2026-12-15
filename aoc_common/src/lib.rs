@@ -1,8 +1,11 @@
+#![feature(btree_cursors)]
+
 use core::panic;
 use itertools::Itertools;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
+use std::ops::Bound;
 use std::{marker::PhantomData, path::PathBuf};
 
 #[macro_export]
@@ -368,6 +371,153 @@ pub fn combine_digits(it: impl Iterator<Item = char>) -> Option<i64> {
     })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum IntervalBoundType {
+    First,
+    Last,
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct IntervalSet {
+    pub s: BTreeSet<(i64, IntervalBoundType)>,
+}
+
+impl IntervalSet {
+    pub fn add(&mut self, first: i64, last: i64) {
+        use IntervalBoundType::*;
+        let mut cur = self.s.lower_bound_mut(Bound::Included(&(first, First)));
+        match cur.peek_prev() {
+            Some((_, First)) => {
+                // easy case - we keep it open
+            }
+            Some((prev, Last)) if *prev == first - 1 => {
+                // special case: previous one ends just as we start so gotta merge
+                cur.remove_prev();
+                // and now we keep open the one before prev
+            }
+            // otherwise we will be opening, so check if we aren't already
+            prev => {
+                assert!(prev.is_none_or(|(prev, m)| *m == Last && *prev < first + 1));
+                match cur.peek_next() {
+                    Some((next, First)) if *next == first => {}
+                    _ => {
+                        cur.insert_after((first, First))
+                            .expect("bug when inserting first");
+                    }
+                }
+                // now next() points to (first, First)
+                assert_eq!(cur.next(), Some(&(first, First)));
+            }
+        }
+
+        // we have the opening sorted, now clean up the middle
+        assert!(
+            cur.peek_prev()
+                .is_some_and(|(prev, m)| *m == First && *prev <= first)
+        );
+
+        let mut last_deleted = None;
+        while let Some((next, m)) = cur.peek_next()
+            && *next <= last
+        {
+            if *next == last && *m == Last {
+                return;
+            }
+            last_deleted = Some(*m);
+            cur.remove_next();
+        }
+
+        // this needs to still be true after we clean up the middle
+        assert!(
+            cur.peek_prev()
+                .is_some_and(|(prev, m)| *m == First && *prev <= first)
+        );
+
+        // special case - we can merge with [last+1;x]
+        if let Some((next, m)) = cur.peek_next()
+            && *next == last + 1
+            && *m == First
+        {
+            cur.remove_next();
+            assert!(
+                cur.peek_next()
+                    .is_some_and(|(next, m)| *m == Last && *next > last)
+            );
+            return;
+        }
+
+        match last_deleted {
+            Some(First) => {
+                // We deleted an opening, so there is a closing half to the right
+                assert!(
+                    cur.peek_next()
+                        .is_some_and(|(next, m)| *m == Last && *next > last)
+                );
+                return;
+            }
+            Some(Last) => {
+                // we can't expect anything will close to the right of us
+                assert!(cur.peek_next().is_none_or(|(_, m)| *m == First));
+                // so we need to insert!
+            }
+            None => {
+                // We made sure that cur is open, but need to check if it closed
+                if let Some((_, m)) = cur.peek_next()
+                    && *m == Last
+                {
+                    // there is a closing guy
+                    return;
+                } else {
+                    // we need to insert!
+                }
+            }
+        }
+        cur.insert_after((last, Last))
+            .expect("bug when inserting first");
+    }
+
+    pub fn contains(&self, k: i64) -> bool {
+        use IntervalBoundType::*;
+        let l = self.s.lower_bound(Bound::Included(&(k, First)));
+        let Some((ln, lm)) = l.peek_next() else {
+            return false;
+        };
+        if let Some((lp, lpm)) = l.peek_prev()
+            && *lp < k
+            && *ln > k
+        {
+            return *lpm == First && *lm == Last;
+        }
+        let r = self.s.upper_bound(Bound::Included(&(k, Last)));
+        let Some((rn, rm)) = r.peek_prev() else {
+            return false;
+        };
+        if *ln == k {
+            return true;
+        }
+        if *rn == k {
+            return true;
+        }
+        panic!("I don't want to think about this if I don't have to");
+    }
+}
+
+impl std::fmt::Display for IntervalSet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use IntervalBoundType::*;
+        write!(f, "{{")?;
+        let mut first = true;
+        for (i, m) in self.s.iter() {
+            match *m {
+                First => write!(f, "{}[{i};", if first { "" } else { ", " })?,
+                Last => write!(f, "{i}]")?,
+            }
+            first = false;
+        }
+        write!(f, "}}")
+    }
+}
+
 /// Caching
 
 const CACHE_LOGGING: bool = var_or!("CACHE_LOGGING", "1") == 1;
@@ -488,5 +638,55 @@ pub fn save_key_to_cache(key: String, val: Value) {
     std::fs::write(cache_file, serde_json::to_string(&cache).unwrap()).unwrap();
     if var_or!("EXTRA_CACHE_LOGGING", "0") == 1 {
         cache_println!("Successfully written cache {cache}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use IntervalBoundType::*;
+
+    #[test]
+    fn test_interval_set_merge_adjacent() {
+        let mut s = IntervalSet::default();
+        s.add(1, 1);
+        s.add(3, 3);
+        s.add(2, 2);
+        assert_eq!(s.s.first(), Some(&(1, First)));
+        assert_eq!(s.s.last(), Some(&(3, Last)));
+        assert_eq!(s.s.len(), 2);
+    }
+
+    #[test]
+    fn test_interval_set_matches_naive() {
+        for _ in 0..5000 {
+            let mut naive = std::collections::HashSet::new();
+            let mut s = IntervalSet::default();
+            for _ in 0..100000 {
+                let a = (rand::random::<i32>() % 10000) as i64;
+                let b = (rand::random::<i32>() % 10000) as i64;
+                let l = a.min(b);
+                let r = a.max(b);
+                eprintln!("Adding [{l};{r}] (\n{s}\nV");
+                s.add(l, r);
+                eprintln!("{s})");
+                for i in l..r + 1 {
+                    naive.insert(i);
+                }
+                for i in -10005..10005 {
+                    let nres = naive.contains(&i);
+                    let sres = s.contains(i);
+                    if nres != sres {
+                        eprintln!("difference on {i}: naive={nres}, ours={sres}");
+                    }
+                    assert_eq!(nres, sres);
+                }
+                for ((l, lm), (r, rm)) in s.s.iter().tuple_windows().step_by(2) {
+                    assert!(*l <= *r);
+                    assert!(*lm == IntervalBoundType::First);
+                    assert!(*rm == IntervalBoundType::Last);
+                }
+            }
+        }
     }
 }
